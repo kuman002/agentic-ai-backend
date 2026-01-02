@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Agentic AI Chatbot</title>
+  <style>
+    body {
+  font-family: Arial, sans-serif;
+  background: #eef2ff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+.chat-container {
+  width: 420px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-header {
+  background: #4f46e5;
+  color: white;
+  padding: 16px;
+  text-align: center;
+  font-weight: bold;
+  border-radius: 12px 12px 0 0;
+}
+
+.chat-box {
+  padding: 15px;
+  height: 420px;
+  overflow-y: auto;
+  background: #f9fafb;
+}
+
+.user-message,
+.bot-message {
+  margin-bottom: 12px;
+}
+
+.user-message {
+  text-align: right;
+}
+
+.user-message span {
+  background: #4f46e5;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 18px;
+  display: inline-block;
+  max-width: 80%;
+}
+
+.bot-message span {
+  background: #e5e7eb;
+  padding: 8px 12px;
+  border-radius: 18px;
+  display: inline-block;
+  max-width: 80%;
+}
+
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  padding: 2px 6px;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.chat-input {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid #ddd;
+  padding: 8px;
+}
+
+.chat-input input[type="text"] {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  outline: none;
+}
+
+.chat-input button {
+  padding: 10px 14px;
+  border: none;
+  background: #4f46e5;
+  color: white;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.upload-btn {
+  cursor: pointer;
+  margin-right: 8px;
+  font-size: 18px;
+}
+
+  </style>
+</head>
+<body>
+
+<div class="chat-container">
+  <div class="chat-header">
+    🤖 Agentic AI Assistant
+  </div>
+
+  <div id="chat-box" class="chat-box">
+    <div class="bot-message">
+      <span class="badge">System</span>
+      Hi! Ask me about weather, meetings, documents, or schedules.
+    </div>
+  </div>
+
+  <div class="chat-input">
+    <label class="upload-btn">
+      📎
+      <input type="file" id="file-input" hidden />
+    </label>
+
+    <input type="text" id="user-input" placeholder="Type your message..." />
+    <button onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script>
+  document.getElementById("file-input").addEventListener("change", uploadFile);
+
+async function sendMessage() {
+  const input = document.getElementById("user-input");
+  const message = input.value.trim();
+  if (!message) return;
+
+  appendMessage(message, "user");
+  input.value = "";
+
+  appendMessage("Typing...", "bot", true);
+
+  try {
+    const response = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: message })
+    });
+
+    const data = await response.json();
+    removeTyping();
+
+    const formatted = formatResponse(data);
+    appendBotMessage(formatted.text, formatted.agent);
+
+  } catch {
+    removeTyping();
+    appendBotMessage("❌ Server error", "System");
+  }
+}
+
+async function uploadFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  appendBotMessage(`Uploading ${file.name}...`, "System");
+
+  const response = await fetch("/document/upload", {
+    method: "POST",
+    body: formData
+  });
+
+  const data = await response.json();
+  appendBotMessage(data.response, "Document Agent");
+}
+
+function appendMessage(text, sender) {
+  const chatBox = document.getElementById("chat-box");
+  const div = document.createElement("div");
+  div.className = sender + "-message";
+
+  const span = document.createElement("span");
+  span.textContent = text;
+
+  div.appendChild(span);
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function appendBotMessage(text, agent) {
+  const chatBox = document.getElementById("chat-box");
+  const div = document.createElement("div");
+  div.className = "bot-message";
+
+  const badge = document.createElement("div");
+  badge.className = "badge";
+  badge.textContent = agent;
+
+  const span = document.createElement("span");
+  span.textContent = text;
+
+  div.appendChild(badge);
+  div.appendChild(span);
+
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function removeTyping() {
+  const typing = document.getElementById("typing");
+  if (typing) typing.remove();
+}
+
+function formatResponse(data) {
+  if (typeof data.response === "string") {
+    return { text: data.response, agent: data.agent + " Agent" };
+  }
+
+  if (typeof data.response === "object") {
+    if (data.response.description) {
+      return {
+        text: `🌤 ${data.response.description}, ${data.response.temperature}°C`,
+        agent: "Weather Agent"
+      };
+    }
+    return {
+      text: JSON.stringify(data.response, null, 2),
+      agent: data.agent + " Agent"
+    };
+  }
+
+  return { text: String(data.response), agent: "System" };
+}
+
+</script>
+</body>
+</html>

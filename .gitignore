@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+.env
+
+# OS
+.DS_Store
+
+# Uploads
+uploads/
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+uploads/
+logs/
